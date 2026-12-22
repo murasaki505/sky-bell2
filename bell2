@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>SKY BELL - Cute 8-Bit Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.45) 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(255, 192, 224, 0.45) 0%, transparent 45%),
+        linear-gradient(180deg, #56b8ff 0%, #8bd8ff 52%, #ffd7ea 100%);
+      font-family: 'Jua', 'Press Start 2P', monospace;
+      color: #261c3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    /* Fullscreen on mobile, cute pastel arcade bezel on desktop */
+    #arcade-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 500px;
+      max-height: 100dvh;
+      overflow: hidden;
+      background: #56b8ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 600px) {
+      #arcade-shell {
+        height: min(96dvh, 840px);
+        width: auto;
+        aspect-ratio: 240 / 384;
+        border-radius: 22px;
+        border: 6px solid #fff7fb;
+        box-shadow:
+          0 0 0 4px #261c3d,
+          0 22px 55px rgba(38, 28, 61, 0.35),
+          inset 0 0 0 2px #ffb8d9;
+      }
+    }
+
+    /* Crisp low-res virtual pixel canvas scaled with nearest-neighbor */
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      object-fit: cover;
+    }
+
+    /* Top Retro Pixel HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(8px, env(safe-area-inset-top)) 10px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 2.5px solid #261c3d;
+      border-radius: 999px;
+      padding: 2px 8px;
+      box-shadow: 0 3px 0 #261c3d;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      line-height: 1.3;
+      color: #261c3d;
+    }
+
+    .hud-pill.pink {
+      background: #ffe3f0;
+      color: #a11c52;
+    }
+
+    .hud-pill.gold {
+      background: #fff4b8;
+      color: #7c4a00;
+    }
+
+    .hud-right {
+      align-items: flex-end;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 5px;
+      pointer-events: auto;
+    }
+
+    .mini-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 2.5px solid #261c3d;
+      box-shadow: 0 3px 0 #261c3d;
+      color: #261c3d;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .mini-icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #261c3d;
+    }
+
+    .hearts-bar {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .heart-pip {
+      width: 14px;
+      height: 14px;
+      image-rendering: pixelated;
+    }
+
+    /* Boss Health Bar */
+    #boss-hud {
+      position: absolute;
+      top: max(54px, calc(env(safe-area-inset-top) + 46px));
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #boss-hud.active {
+      display: flex;
+    }
+
+    .boss-title-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      color: #fff;
+      text-shadow:
+        -2px -2px 0 #261c3d,
+        2px -2px 0 #261c3d,
+        -2px 2px 0 #261c3d,
+        2px 2px 0 #261c3d;
+    }
+
+    .boss-track {
+      width: 100%;
+      height: 12px;
+      background: #261c3d;
+      border: 2.5px solid #261c3d;
+      border-radius: 999px;
+      padding: 1.5px;
+      overflow: hidden;
+      box-shadow: 0 3px 0 rgba(38, 28, 61, 0.45);
+    }
+
+    .boss-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        90deg,
+        #ff6b9d 0px,
+        #ff6b9d 8px,
+        #ff99bc 8px,
+        #ff99bc 16px
+      );
+      transition: width 0.08s linear;
+    }
+
+    /* Bottom Chunky Famicom Candy Bomb Dock */
+    #bomb-dock {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 6px 10px max(10px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .bomb-btn {
+      pointer-events: auto;
+      position: relative;
+      flex: 1;
+      max-width: 112px;
+      height: 48px;
+      border-radius: 14px;
+      border: 3px solid #261c3d;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 8px;
+      transition: transform 0.07s ease, opacity 0.2s ease;
+    }
+
+    .bomb-btn::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 6px;
+      right: 6px;
+      height: 36%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+    }
+
+    .bomb-btn:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    .bomb-btn:disabled {
+      opacity: 0.48;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .bomb-nasea {
+      background: linear-gradient(180deg, #62dcff 0%, #2aa8f2 100%);
+      box-shadow: 0 4px 0 #261c3d;
+    }
+
+    .bomb-taleaje {
+      background: linear-gradient(180deg, #ffe966 0%, #ffad2b 100%);
+      box-shadow: 0 4px 0 #261c3d;
+    }
+
+    .bomb-unafra {
+      background: linear-gradient(180deg, #ff99c2 0%, #ff548e 100%);
+      box-shadow: 0 4px 0 #261c3d;
+    }
+
+    .bomb-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      image-rendering: pixelated;
+    }
+
+    .bomb-label-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.05;
+      z-index: 1;
+    }
+
+    .bomb-name {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7.5px;
+      color: #261c3d;
+      letter-spacing: -0.2px;
+    }
+
+    .bomb-pips {
+      display: flex;
+      gap: 3px;
+      margin-top: 4px;
+    }
+
+    .bomb-pip {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #261c3d;
+      border: 1px solid #fff;
+    }
+
+    .bomb-pip.full {
+      background: #fff;
+      border-color: #261c3d;
+    }
+
+    /* Overlay Screens (Start / Game Over / Pause) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 14px;
+      text-align: center;
+      background: rgba(86, 184, 255, 0.34);
+      backdrop-filter: blur(2px);
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .logo-wrap {
+      margin-bottom: 10px;
+      animation: bounceLogo 1.8s ease-in-out infinite;
+    }
+
+    @keyframes bounceLogo {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .logo-sub {
+      display: inline-block;
+      background: #fff4b8;
+      border: 2.5px solid #261c3d;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #7c4a00;
+      box-shadow: 0 3px 0 #261c3d;
+      margin-bottom: 6px;
+    }
+
+    .logo-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(24px, 7.5vw, 34px);
+      line-height: 1.15;
+      color: #fff6a8;
+      text-shadow:
+        -3px -3px 0 #261c3d,
+        3px -3px 0 #261c3d,
+        -3px 3px 0 #261c3d,
+        3px 3px 0 #261c3d,
+        0 6px 0 #ff5c93;
+      letter-spacing: 1px;
+    }
+
+    .select-label {
+      font-family: 'Jua', sans-serif;
+      font-size: 16px;
+      color: #fff;
+      text-shadow:
+        -2px -2px 0 #261c3d,
+        2px -2px 0 #261c3d,
+        -2px 2px 0 #261c3d,
+        2px 2px 0 #261c3d;
+      margin: 8px 0 8px;
+    }
+
+    .mascot-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      max-width: 310px;
+      margin-bottom: 16px;
+    }
+
+    .mascot-card {
+      background: rgba(255, 255, 255, 0.9);
+      border: 3px solid #261c3d;
+      border-radius: 16px;
+      padding: 8px 4px 7px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 0 #261c3d;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .mascot-card.selected {
+      background: #fff4b8;
+      border-color: #261c3d;
+      transform: translateY(-4px);
+      box-shadow: 0 8px 0 #261c3d, 0 0 0 3px #ff6b9d;
+    }
+
+    .mascot-preview {
+      width: 56px;
+      height: 56px;
+      image-rendering: pixelated;
+    }
+
+    .mascot-name {
+      font-family: 'Jua', sans-serif;
+      font-size: 15px;
+      color: #261c3d;
+    }
+
+    .mascot-tag {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 6.5px;
+      color: #6b4b75;
+    }
+
+    .big-arcade-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      color: #ffffff;
+      background: linear-gradient(180deg, #ff7eb3 0%, #ff4d88 100%);
+      border: 3.5px solid #261c3d;
+      border-radius: 999px;
+      padding: 14px 34px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #261c3d;
+      text-shadow: 0 2px 0 #261c3d;
+      animation: pulseBtn 1.4s ease-in-out infinite;
+    }
+
+    .big-arcade-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #261c3d;
+      animation: none;
+    }
+
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.045); }
+    }
+
+    .secondary-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      color: #261c3d;
+      background: #ffffff;
+      border: 3px solid #261c3d;
+      border-radius: 999px;
+      padding: 9px 18px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #261c3d;
+      margin-top: 10px;
+    }
+
+    .secondary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #261c3d;
+    }
+
+    .hint-box {
+      margin-top: 12px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2.5px solid #261c3d;
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: #261c3d;
+      line-height: 1.35;
+      box-shadow: 0 3px 0 #261c3d;
+    }
+
+    .go-card {
+      width: 100%;
+      max-width: 270px;
+      background: #fff9fc;
+      border: 3.5px solid #261c3d;
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: 0 6px 0 #261c3d;
+      margin-bottom: 14px;
+    }
+
+    .go-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 2px dashed #e5cfe0;
+      font-size: 15px;
+    }
+
+    .go-stat:last-child {
+      border-bottom: none;
+    }
+
+    .go-val {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      color: #ff4d88;
+    }
+  </style>
+</head>
+<body>
+  <div id="arcade-shell">
+    <canvas id="gameCanvas" width="240" height="384"></canvas>
+
+    <!-- Top Compact Pixel HUD -->
+    <div id="hud">
+      <div class="hud-col">
+        <div class="hud-pill" id="hud-score">000000</div>
+        <div class="hud-pill gold" id="hud-hi">HI 000000</div>
+        <div class="hearts-bar" id="hud-hearts"></div>
+      </div>
+      <div class="hud-col hud-right">
+        <div class="hud-actions">
+          <div class="hud-pill pink" id="hud-stage">ST 1</div>
+          <button class="mini-icon-btn" id="btn-mute" type="button" title="Sound Toggle" aria-label="Sound Toggle">♪</button>
+          <button class="mini-icon-btn" id="btn-pause" type="button" title="Pause" aria-label="Pause">II</button>
+        </div>
+        <div class="hud-pill gold" id="hud-combo" style="display:none;">BELL x1</div>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-hud">
+      <div class="boss-title-row">
+        <span id="boss-name">문어대장 풍선선</span>
+        <span id="boss-pct">100%</span>
+      </div>
+      <div class="boss-track">
+        <div class="boss-fill" id="boss-fill"></div>
+      </div>
+    </div>
+
+    <!-- Bottom 3 Chunky Famicom Candy Bomb Buttons -->
+    <div id="bomb-dock">
+      <button class="bomb-btn bomb-nasea" id="btn-nasea" type="button" aria-label="NASEA Bomb">
+        <canvas class="bomb-icon" id="icon-nasea" width="16" height="16"></canvas>
+        <div class="bomb-label-wrap">
+          <span class="bomb-name">NASEA</span>
+          <div class="bomb-pips" id="pips-nasea"></div>
+        </div>
+      </button>
+      <button class="bomb-btn bomb-taleaje" id="btn-taleaje" type="button" aria-label="TALEAJE Bomb">
+        <canvas class="bomb-icon" id="icon-taleaje" width="16" height="16"></canvas>
+        <div class="bomb-label-wrap">
+          <span class="bomb-name">TALEAJE</span>
+          <div class="bomb-pips" id="pips-taleaje"></div>
+        </div>
+      </button>
+      <button class="bomb-btn bomb-unafra" id="btn-unafra" type="button" aria-label="UNAFRA Bomb">
+        <canvas class="bomb-icon" id="icon-unafra" width="16" height="16"></canvas>
+        <div class="bomb-label-wrap">
+          <span class="bomb-name">UNAFRA</span>
+          <div class="bomb-pips" id="pips-unafra"></div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Title Screen -->
+    <div class="overlay-screen" id="start-screen">
+      <div class="logo-wrap">
+        <div class="logo-sub">★ CUTE 8-BIT SHOOTER ★</div>
+        <div class="logo-title">SKY BELL</div>
+      </div>
+
+      <div class="select-label">캐릭터를 골라주세요!</div>
+      <div class="mascot-row" id="mascot-row">
+        <button class="mascot-card selected" type="button" data-char="bellbee">
+          <canvas class="mascot-preview" id="prev-bellbee" width="24" height="24"></canvas>
+          <span class="mascot-name">벨비</span>
+          <span class="mascot-tag">BELL-BEE</span>
+        </button>
+        <button class="mascot-card" type="button" data-char="momocat">
+          <canvas class="mascot-preview" id="prev-momocat" width="24" height="24"></canvas>
+          <span class="mascot-name">모모</span>
+          <span class="mascot-tag">MOMO-CAT</span>
+        </button>
+        <button class="mascot-card" type="button" data-char="piyojet">
+          <canvas class="mascot-preview" id="prev-piyojet" width="24" height="24"></canvas>
+          <span class="mascot-name">삐약</span>
+          <span class="mascot-tag">PIYO-JET</span>
+        </button>
+      </div>
+
+      <button class="big-arcade-btn" id="btn-start" type="button">START!</button>
+      <div class="hint-box">
+        구름을 쏘면 <b>반짝 벨</b>이 뿅!<br>
+        벨을 쏴서 색을 바꾸고 <b>파워업</b>하세요!
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div class="overlay-screen hidden" id="pause-screen">
+      <div class="logo-title" style="font-size:24px; margin-bottom:14px;">PAUSE</div>
+      <button class="big-arcade-btn" id="btn-resume" type="button">RESUME</button>
+      <button class="secondary-btn" id="btn-quit" type="button">TITLE</button>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay-screen hidden" id="gameover-screen">
+      <div class="logo-sub" style="background:#ffe3f0; color:#a11c52;">★ GAME OVER ★</div>
+      <div class="go-card">
+        <div class="go-stat"><span>캐릭터</span><span class="go-val" id="go-char">벨비</span></div>
+        <div class="go-stat"><span>점수</span><span class="go-val" id="go-score">0</span></div>
+        <div class="go-stat"><span>최고 점수</span><span class="go-val" id="go-hi">0</span></div>
+        <div class="go-stat"><span>최대 콤보</span><span class="go-val" id="go-combo">0</span></div>
+      </div>
+      <button class="big-arcade-btn" id="btn-retry" type="button">RETRY!</button>
+      <button class="secondary-btn" id="btn-select" type="button">SELECT</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. VIRTUAL PIXEL CANVAS SETUP (240x384, crisp pixel art)
+      // ============================================================
+      const VW = 240;
+      const VH = 384;
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      // DOM elements
+      const elScore = document.getElementById('hud-score');
+      const elHi = document.getElementById('hud-hi');
+      const elStage = document.getElementById('hud-stage');
+      const elCombo = document.getElementById('hud-combo');
+      const elHearts = document.getElementById('hud-hearts');
+      const elBossHud = document.getElementById('boss-hud');
+      const elBossName = document.getElementById('boss-name');
+      const elBossPct = document.getElementById('boss-pct');
+      const elBossFill = document.getElementById('boss-fill');
+
+      const btnMute = document.getElementById('btn-mute');
+      const btnPause = document.getElementById('btn-pause');
+      const btnNasea = document.getElementById('btn-nasea');
+      const btnTaleaje = document.getElementById('btn-taleaje');
+      const btnUnafra = document.getElementById('btn-unafra');
+      const pipsNasea = document.getElementById('pips-nasea');
+      const pipsTaleaje = document.getElementById('pips-taleaje');
+      const pipsUnafra = document.getElementById('pips-unafra');
+
+      const startScreen = document.getElementById('start-screen');
+      const pauseScreen = document.getElementById('pause-screen');
+      const gameOverScreen = document.getElementById('gameover-screen');
+      const btnStart = document.getElementById('btn-start');
+      const btnResume = document.getElementById('btn-resume');
+      const btnQuit = document.getElementById('btn-quit');
+      const btnRetry = document.getElementById('btn-retry');
+      const btnSelect = document.getElementById('btn-select');
+
+      const goChar = document.getElementById('go-char');
+      const goScore = document.getElementById('go-score');
+      const goHi = document.getElementById('go-hi');
+      const goCombo = document.getElementById('go-combo');
+
+      // ============================================================
+      // 2. HAND-CRAFTED PIXEL ART SPRITE COMPILER & PALETTES
+      // ============================================================
+      const INK = '#261c3d';
+
+      function compileSprite(rows, palette, flipX = false) {
+        const h = rows.length;
+        const w = rows[0].length;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        for (let y = 0; y < h; y++) {
+          const row = rows[y];
+          for (let x = 0; x < w; x++) {
+            const ch = row[x];
+            if (ch === '.' || ch === ' ') continue;
+            const col = palette[ch];
+            if (!col) continue;
+            g.fillStyle = col;
+            g.fillRect(flipX ? (w - 1 - x) : x, y, 1, 1);
+          }
+        }
+        return c;
+      }
+
+      function compileWhiteFlash(sprite) {
+        const c = document.createElement('canvas');
+        c.width = sprite.width;
+        c.height = sprite.height;
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.drawImage(sprite, 0, 0);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        return c;
+      }
+
+      // Common UI/Icon Palette
+      const P_UI = {
+        k: INK, w: '#ffffff', y: '#ffe45e', o: '#ff9f1c', r: '#ff4d88',
+        p: '#ffa6c9', b: '#4cc9f0', d: '#1d78c1', g: '#5ee37d', s: '#ffdf8c'
+      };
+
+      const SPR_HEART = compileSprite([
+        '.kk.kk.',
+        'krrkrpk',
+        'krrrpkk',
+        'krrrrrk',
+        '.krrrk.',
+        '..krk..',
+        '...k...'
+      ], P_UI);
+
+      const SPR_ICON_NASEA = compileSprite([
+        '......kkk.......',
+        '.....kbbbk......',
+        'kk..kbbwbbk..kk.',
+        'kbkkbwyywbbkkbk.',
+        '.kbkbwywbbkbk...',
+        '..kbbwyywbbk....',
+        '...kbbwwbbk.....',
+        '....kbbbbk......',
+        '.....kkkk.......'
+      ], P_UI);
+
+      const SPR_ICON_TALEAJE = compileSprite([
+        '...kkkk..kkkk...',
+        '..kyywk..kyywk..',
+        '.kyyyywkkyyyywk.',
+        '.kyyyyykkyyyyyk.',
+        '.kyyoyykkyyoyyk.',
+        'kyyyyyykkyyyyyyk',
+        'kkkkkkkkkkkkkkkk',
+        '...kk......kk...'
+      ], P_UI);
+
+      const SPR_ICON_UNAFRA = compileSprite([
+        '.k...k...k...k..',
+        'kyk.kyk.kyk.kyk.',
+        'kyykyyykyyykyyk.',
+        '.kyrrrrrrrrryk..',
+        '..krrwrrprrrk...',
+        '...krrrrrrrk....',
+        '....krrrrrk.....',
+        '.....kkkkk......'
+      ], P_UI);
+
+      // Draw tiny icons into bottom candy buttons
+      function drawIconToCanvas(id, spr) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const g = el.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.clearRect(0, 0, el.width, el.height);
+        const ox = Math.floor((el.width - spr.width) / 2);
+        const oy = Math.floor((el.height - spr.height) / 2);
+        g.drawImage(spr, ox, oy);
+      }
+      drawIconToCanvas('icon-nasea', SPR_ICON_NASEA);
+      drawIconToCanvas('icon-taleaje', SPR_ICON_TALEAJE);
+      drawIconToCanvas('icon-unafra', SPR_ICON_UNAFRA);
+
+      // ------------------------------------------------------------
+      // PLAYER MASCOT 1: BELL-BEE (벨비) — Chubby TwinBee-style fighter
+      // ------------------------------------------------------------
+      const P_BELLBEE = {
+        k: INK, w: '#ffffff', b: '#5ac8ff', d: '#2c86d6', c: '#fff8e8',
+        y: '#ffe45e', o: '#f29f05', p: '#ff94b8', f: '#ff7043', e: '#261c3d'
+      };
+      const BELLBEE_BASE_0 = [
+        '........kkkk........',
+        '.......kyyywk.......',
+        '.......koyyyk.......',
+        '......kkkkkkkk......',
+        '....kkbbbbbbbbkk....',
+        '...kbbwwwwbbbbbbk...',
+        '..kbbwbbbbbbbbbbbk..',
+        '..kbbbeeeebbbbeeek..',
+        '..kbbbewwebbbewwek..',
+        'kkkbppbbbbbbbbppbk..',
+        'kwkbbbbccwwccbbbbkkk',
+        'kwkbbbbccccccbbbbkwk',
+        '.kkbbbbbbbbbbbbbbkwk',
+        '..kbbddddddddddddkk.',
+        '...kkddddddddddkk...',
+        '....kffk....kffk....',
+        '....kojk....kojk....',
+        '.....kk......kk.....'
+      ].map(r => r.replace(/j/g, 'y'));
+
+      const BELLBEE_BASE_1 = [
+        '........kkkk........',
+        '.......kyyywk.......',
+        '.......koyyyk.......',
+        '......kkkkkkkk......',
+        '....kkbbbbbbbbkk....',
+        '...kbbwwwwbbbbbbk...',
+        '..kbbwbbbbbbbbbbbk..',
+        '..kbbbeeeebbbbeeek..',
+        '..kbbbewwebbbewwek..',
+        '..kbppbbbbbbbbppbk..',
+        'kkwbbbbccwwccbbbbwkk',
+        'kwkbbbbccccccbbbbkwk',
+        'kkkbbbbbbbbbbbbbbkkk',
+        '..kbbddddddddddddk..',
+        '...kkddddddddddkk...',
+        '.....kffk..kffk.....',
+        '.....kyyk..kyyk.....',
+        '......kk....kk......'
+      ];
+
+      // ------------------------------------------------------------
+      // PLAYER MASCOT 2: MOMO-CAT (모모) — Pink Strawberry Cat-Mecha
+      // ------------------------------------------------------------
+      const P_MOMOCAT = {
+        k: INK, w: '#ffffff', p: '#ff9ec2', d: '#e04f87', c: '#fff5fa',
+        r: '#ff4275', y: '#ffe45e', e: '#261c3d', b: '#ffd1e3', f: '#ff8a5b'
+      };
+      const MOMOCAT_BASE_0 = [
+        '..kkk..rrrr..kkk....',
+        '.kpppkryyyyrkpppk...',
+        '.kpwppkrrrrkppwpk...',
+        '.kppppkkkkkkppppk...',
+        '..kpppwwpppppppk....',
+        '..kppppppppppppk....',
+        '..kppeeeeppeeeepk...',
+        '..kppewweeeewwekk...',
+        '.kpkpbppppppppbpk...',
+        'kwkppppwrrrrwppppkwk',
+        'kwkppppwwccwwppppkwk',
+        '.kkppppccccccppppkk.',
+        '..kppddddddddddppk..',
+        '...kkddddddddddkk...',
+        '....kppk....kppk....',
+        '....kyyk....kyyk....',
+        '.....kk......kk.....',
+        '....................'
+      ];
+      const MOMOCAT_BASE_1 = [
+        '...kkk.rrrr.kkk.....',
+        '..kpppkryyyyrkpppk..',
+        '..kpwppkrrrrkppwpk..',
+        '..kppppkkkkkkppppk..',
+        '..kpppwwpppppppk....',
+        '..kppppppppppppk....',
+        '..kppeeeeppeeeepk...',
+        '..kppewweeeewwekk...',
+        '..kpkpbppppppppbpkk.',
+        'kkwkpppwrrrrwppppwkk',
+        'kwkppppwwccwwppppkwk',
+        '.kkppppccccccppppkk.',
+        '..kppddddddddddppk..',
+        '...kkddddddddddkk...',
+        '.....kppk..kppk.....',
+        '.....kyyk..kyyk.....',
+        '......kk....kk......',
+        '....................'
+      ];
+
+      // ------------------------------------------------------------
+      // PLAYER MASCOT 3: PIYO-JET (삐약) — Sunny Chick with Goggles & Scarf
+      // ------------------------------------------------------------
+      const P_PIYOJET = {
+        k: INK, w: '#ffffff', y: '#ffe45e', o: '#ff9f1c', r: '#ff4252',
+        b: '#7be3ff', d: '#2c86d6', c: '#fff8e8', p: '#ff94b8', e: '#261c3d'
+      };
+      const PIYOJET_BASE_0 = [
+        '.......kkkkkk.......',
+        '......kyyyyywk......',
+        '....kkbbbbbbbbkk....',
+        '...kbbwwbbbbwwbbk...',
+        '...kbbbbkbbkbbbbk...',
+        '....kkddkkkkddkk....',
+        '...kyyyeeyyyeeyyk...',
+        '...kyypwoooowpyyk...',
+        '..kkrrrrrrrrrrrrkk..',
+        '.kcckrryyyyyyrrkcck.',
+        'kcccwkkkkkkkkkkwccck',
+        'kcccccccccccccccccck',
+        '.kkcccccccccccccckk.',
+        '...kkddddddddddkk...',
+        '....kooyk..kyoook...',
+        '.....kk......kk.....',
+        '....................',
+        '....................'
+      ];
+      const PIYOJET_BASE_1 = [
+        '.......kkkkkk.......',
+        '......kyyyyywk......',
+        '....kkbbbbbbbbkk....',
+        '...kbbwwbbbbwwbbk...',
+        '...kbbbbkbbkbbbbk...',
+        '....kkddkkkkddkk....',
+        '...kyyyeeyyyeeyyk...',
+        '...kyypwoooowpyyk...',
+        '..kkrrrrrrrrrrrrkk..',
+        'kccckrryyyyyyrrkccck',
+        'kcccwkkkkkkkkkkwccck',
+        '.kcccccccccccccccck.',
+        '..kcccccccccccccck..',
+        '...kkddddddddddkk...',
+        '.....kooykkkyoook...',
+        '......kk....kk......',
+        '....................',
+        '....................'
+      ];
+
+      // Color-Changing Bells (16x16 glossy pixel bell with ribbon!)
+      const BELL_DEFS = [
+        { key: 'yellow', label: 'SCORE', main: '#ffe45e', hi: '#fffbe0', sh: '#e59500', rib: '#ff4d88' },
+        { key: 'blue',   label: 'SPEED', main: '#5ac8ff', hi: '#e3f7ff', sh: '#1b78d6', rib: '#ffe45e' },
+        { key: 'white',  label: 'POWER', main: '#ffffff', hi: '#ffffff', sh: '#b8cbe6', rib: '#ff4d88' },
+        { key: 'green',  label: 'BUDDY', main: '#5ef28f', hi: '#e2ffeb', sh: '#1ea351', rib: '#ffe45e' },
+        { key: 'red',    label: 'SHIELD',main: '#ff6b9d', hi: '#ffe3ee', sh: '#cc2960', rib: '#fff6a8' }
+      ];
+
+      const BELL_ROWS = [
+        '....kk.rr.kk....',
+        '...krrkrrkrrk...',
+        '....kkkyykkk....',
+        '...kyyhhhhhyk...',
+        '..kyyhhyyyyyyk..',
+        '..kyhhyyyyyysk..',
+        '.kyyhhyyyyyyssk.',
+        '.kyyyyyyyyyyssk.',
+        '.kyyyyyyyyyyssk.',
+        'kyyyyyyyyyyyyssk',
+        'kyhhyyyyyyyysssk',
+        'kkkkkkkkkkkkkkkk',
+        '.ksssyhyyyssssk.',
+        '..kkkkkookkkkk..',
+        '......kssk......',
+        '.......kk.......'
+      ];
+
+      const BELL_SPRITES = BELL_DEFS.map(def => compileSprite(BELL_ROWS, {
+        k: INK, r: def.rib, y: def.main, h: def.hi, s: def.sh, o: def.sh
+      }));
+
+      // Cute Orbiting Mini Buddy Drone (12x12)
+      const SPR_BUDDY_0 = compileSprite([
+        '...kkkkkk...',
+        '..kyyyywkk..',
+        '.kyyyyyyyyk.',
+        '.kyeeyyeeyk.',
+        '.kypoooopyk.',
+        '..kyyyyyyk..',
+        'kkkyywwyykkk',
+        '.kkoyyyyokk.',
+        '..kkkkkkkk..',
+        '...ko..ok...'
+      ], { k: INK, y: '#ffe45e', w: '#fff', e: INK, p: '#ff94b8', o: '#ff9f1c' });
+
+      const SPR_BUDDY_1 = compileSprite([
+        '...kkkkkk...',
+        '..kyyyywkk..',
+        '.kyyyyyyyyk.',
+        '.kyeeyyeeyk.',
+        '.kypoooopyk.',
+        'kkkyyyyyykkk',
+        '..kyywwyyk..',
+        '..koyyyyok..',
+        '..kkkkkkkk..',
+        '....k..k....'
+      ], { k: INK, y: '#ffe45e', w: '#fff', e: INK, p: '#ff94b8', o: '#ff9f1c' });
+
+      // Enemy 1: Bouncy Apple Bot (사과맨)
+      const P_APPLE = { k: INK, r: '#ff4252', h: '#ff99a8', d: '#b81d38', g: '#4de378', w: '#fff', y: '#ffe45e', e: INK };
+      const SPR_APPLE_0 = compileSprite([
+        '......g.gg......',
+        '.....kggkggk....',
+        '......kkok......',
+        '...kkkrrrrkkk...',
+        '..krrhhrrrrrrk..',
+        '.krrhrrrrrrrrdk.',
+        '.krrkkrkkrkrrdk.',
+        '.krrkeekkekrrdk.',
+        '.krrpprrrrprrdk.',
+        '.krrrryyyrrrrdk.',
+        '..krrrrddrrrdk..',
+        '...kdddddoddk...',
+        '..kddk....kddk..',
+        '...kk......kk...'
+      ], P_APPLE);
+      const SPR_APPLE_1 = compileSprite([
+        '.....gg.g.......',
+        '....kggkggk.....',
+        '......kkok......',
+        '...kkkrrrrkkk...',
+        '..krrhhrrrrrrk..',
+        '.krrhrrrrrrrrdk.',
+        '.krrkkrkkrkrrdk.',
+        '.krrkeekkekrrdk.',
+        '.krrpprrrrprrdk.',
+        '.krrrryyyrrrrdk.',
+        '..krrrrddrrrdk..',
+        '...kdddddoddk...',
+        '....kddkkddk....',
+        '.....kk..kk.....'
+      ], P_APPLE);
+
+      // Enemy 2: Wind-up Chick Chopper (삐약 헬기)
+      const P_CHOP = { k: INK, b: '#4dc9ff', d: '#1f78d1', y: '#ffe45e', o: '#ff9f1c', w: '#fff', p: '#ff94b8', e: INK };
+      const SPR_CHOP_0 = compileSprite([
+        '..yyyyyyyyyyyy..',
+        '......kkkk......',
+        '.....kyyyyk.....',
+        '...kkbbbbbbkk...',
+        '..kbbwbbbbbbbk..',
+        '.kbbwbeebbeebbk.',
+        '.kbbpbboobbpbbk.',
+        '.kbbddddddddbbk.',
+        '..kbbbbbbbbbbk..',
+        '...kkddddddkk...',
+        '.....k.kk.k.....'
+      ], P_CHOP);
+      const SPR_CHOP_1 = compileSprite([
+        '......yyyy......',
+        '......kkkk......',
+        '.....kyyyyk.....',
+        '...kkbbbbbbkk...',
+        '..kbbwbbbbbbbk..',
+        'kkbbwbeebbeebbkk',
+        'kwbbpbboobbpbbwk',
+        '.kbbddddddddbbk.',
+        '..kbbbbbbbbbbk..',
+        '...kkddddddkk...',
+        '....k..kk..k....'
+      ], P_CHOP);
+
+      // Enemy 3: Macaron UFO (마카롱 UFO)
+      const P_MAC = { k: INK, m: '#7cf2c7', d: '#2fb88c', p: '#ff9ec2', w: '#fff', y: '#ffe45e', e: INK };
+      const SPR_MAC_0 = compileSprite([
+        '.....kkkkkk.....',
+        '...kkwwwwwwkk...',
+        '..kwwkeekkeewwk.',
+        '..kwwkppwwppwwk.',
+        '.kkkkkkkkkkkkkk.',
+        'kppppppppppppppk',
+        'kkkkkkkkkkkkkkkk',
+        'kmmmmwmmmmwmmmmk',
+        '.kddddddddddddk.',
+        '..kkkyykkyykkk..'
+      ], P_MAC);
+      const SPR_MAC_1 = compileSprite([
+        '.....kkkkkk.....',
+        '...kkwwwwwwkk...',
+        '..kwwkeekkeewwk.',
+        '..kwwkppwwppwwk.',
+        '.kkkkkkkkkkkkkk.',
+        'kppppwppppwppppk',
+        'kkkkkkkkkkkkkkkk',
+        'kmmmmmmmmmmmmmmk',
+        '.kddddddddddddk.',
+        '..kkkyykkyykkk..'
+      ], P_MAC);
+
+      // Enemy 4: Puffy Grump Cloud (심술구름)
+      const P_GRUMP = { k: INK, l: '#c9a6ff', h: '#efe5ff', d: '#8d5bd6', p: '#ff85b3', e: INK, y: '#ffe45e' };
+      const SPR_GRUMP_0 = compileSprite([
+        '....kkk..kkk....',
+        '..kkhhhkkhhhkk..',
+        '.khhhlllllhhhhk.',
+        'khhlkklkklkllhhk',
+        'khllkeekkeklllhk',
+        'klllppllllpplllk',
+        'klllllkoollllllk',
+        '.kddddddddddddk.',
+        '..kkk..yy..kkk..',
+        '......yyyy......'
+      ], P_GRUMP);
+      const SPR_GRUMP_1 = compileSprite([
+        '....kkk..kkk....',
+        '..kkhhhkkhhhkk..',
+        '.khhhlllllhhhhk.',
+        'khhlkklkklkllhhk',
+        'khllkeekkeklllhk',
+        'klllppllllpplllk',
+        'klllllkoollllllk',
+        '.kddddddddddddk.',
+        '..kkk.yyy..kkk..',
+        '.....yy.........'
+      ], P_GRUMP);
+
+      // Cute Ground Critter on Islands: Little Crab (꽃게)
+      const SPR_CRAB = compileSprite([
+        '.kk..kkkk..kk.',
+        'krrkkrrrrkkrrk',
+        '.kkrkeekkerkk.',
+        '..krrpprrprk..',
+        '.kkrdddddrrkk.',
+        'k.k..k..k..k.k'
+      ], { k: INK, r: '#ff6b6b', e: INK, p: '#ffb8c9', d: '#d93848' });
+
+      // Boss 1: King Tako-Balloon (문어대장 풍선선) — Huge cute pixel sprite
+      const P_TAKO = {
+        k: INK, p: '#ff7b9c', h: '#ffc2d1', d: '#d6416c', y: '#ffe45e',
+        o: '#ff9f1c', w: '#fff', e: INK, r: '#ff4252', b: '#ff9ec2'
+      };
+      const SPR_TAKO_NORMAL = compileSprite([
+        '.............kkk..kkk..kkk.............',
+        '............kyywkkyywkkyywk............',
+        '............kyyrrkyyyykrrkk............',
+        '...........kkkkkkkkkkkkkkkkk...........',
+        '........kkkpppppppppppppppppkkk........',
+        '......kkppphhhpppppppppppppppppkk......',
+        '.....kppphhhhppppppppppppppppppppk.....',
+        '....kppphhpppppppppppppppppppppddpk....',
+        '...kppppppppppppppppppppppppppppddpk...',
+        '..kpppppppppppppppppppppppppppppddppk..',
+        '..kppppppeeeeppppppppeeeepppppppddppk..',
+        '..kppppppewweeeeeeeeeewweeeeeeppddppk..',
+        '..kppppbppppppwrrrrwpppppppbppppddppk..',
+        '..kppppbppppppwrrrrwpppppppbppppddppk..',
+        '...kpppppppppppwwwwppppppppppppddppk...',
+        '....kpppppppppppppppppppppppppddppk....',
+        '...kkdddddddddddddddddddddddddddddkk...',
+        '..kppk.kppk.kppk.kppk.kppk.kppk.kppk...',
+        '.kppk..kppk..kppk.kppk..kppk.kppk..kpk.',
+        '..kk....kk....kk...kk....kk...kk....kk.'
+      ], P_TAKO);
+
+      const SPR_TAKO_ANGRY = compileSprite([
+        '.............kkk..kkk..kkk.............',
+        '............kyywkkyywkkyywk............',
+        '............kyyrrkyyyykrrkk............',
+        '...........kkkkkkkkkkkkkkkkk...........',
+        '........kkkdddddddddddddddddkkk........',
+        '......kkdddppphhhddddddddddddddkk......',
+        '.....kddppphhhhddddddddddddddddddk.....',
+        '....kddppphhddddddddddddddddddddddk....',
+        '...kdddrrddkkddddddddkkddddrrrdddddk...',
+        '..kdddddddddkkddddddkkddddddddddddddk..',
+        '..kdddddeeeekkdrrddkkeekddddddddddddk..',
+        '..kdddddewweddddddddewwekdddddddddddk..',
+        '..kdddbdddddddwwwwwwdddddddbddddddddk..',
+        '..kdddbddddddwwrrrrwwdddddddbdddddddk..',
+        '...kddddddddddwwwwwwdddddddddddddddk...',
+        '....kdddddddddddddddddddddddddddddk....',
+        '...kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk...',
+        '.kddk..kddk..kddk.kddk..kddk.kddk..kdk.',
+        '..kk....kk....kk...kk....kk...kk....kk.',
+        '.......................................'
+      ], P_TAKO);
+
+      // Boss 2: Mecha Neko-Castle (메카 냥이성)
+      const P_NEKO = {
+        k: INK, w: '#fff8fb', g: '#d9d2e9', p: '#ff9ec2', y: '#ffe45e',
+        o: '#ff9f1c', r: '#ff4d88', b: '#5ac8ff', e: INK
+      };
+      const SPR_NEKO_NORMAL = compileSprite([
+        '..kkkkkk....................kkkkkk..',
+        '.kwwwwwwkk................kkwwwwwwk.',
+        '.kwwppppwwk..kkkkkkkkkk..kwwppppwwk.',
+        '.kwwppppwwkkkwwwwwwwwwwkkkwwppppwwk.',
+        '..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..',
+        '..kwwwwggggggggwwwwwwwwggggggggwwk..',
+        '..kwwwgwwwwwwwwwwwwwwwwwwwwwwwwwwk..',
+        '..kwwwkeeeeekwwwwwwwwwwkeeeeekwwwk..',
+        '..kwwwkewweekwwwwwwwwwwkewweekwwwk..',
+        '.kppwwkbbbbbkwwpprrppwwkbbbbbkwwppk.',
+        'kwwwggkkkkkkkkwwwwwwwwkkkkkkkkggwwwk',
+        '.kwwggwwwwwwwwwyyyyyywwwwwwwwwggwwk.',
+        '..kggggwwwwwwgyyoooooyygwwwwwwgggk..',
+        '..kggggwwwwwwgyyoyyoyygwwwwwwggggk..',
+        '...kkkkkkkkkkkkkyyyykkkkkkkkkkkkk...',
+        '....kpppk..krrk..kk..krrk..kpppk....',
+        '.....kkk....kk........kk....kkk.....'
+      ], P_NEKO);
+
+      const SPR_NEKO_ANGRY = compileSprite([
+        '..kkkkkk....................kkkkkk..',
+        '.kwwwwwwkk................kkwwwwwwk.',
+        '.kwwrrrrwwk..kkkkkkkkkk..kwwrrrrwwk.',
+        '.kwwrrrrwwkkkggggggggggkkkwwrrrrwwk.',
+        '..kggggggggggggggggggggggggggggggk..',
+        '..kggggwwwwwwwwggggggggwwwwwwwwggk..',
+        '..kggggwkkwwwwwwwwwwwwwwwwkkwwwggk..',
+        '..kggggwkrrekwwwwwwwwwwkerrkwwwggk..',
+        '..kggggwkrrekwwwwwwwwwwkerrkwwwggk..',
+        '.krrggwkbbbbbkwwrrrrppwkbbbbbkggprk.',
+        'kgggwwkkkkkkkkwwwwwwwwkkkkkkkkwwgggk',
+        '.kggwwwwwwwwwwwyyyyyywwwwwwwwwwwggk.',
+        '..kggggwwwwwwgyyoooooyygwwwwwwgggk..',
+        '..kggggwwwwwwgyyoyyoyygwwwwwwggggk..',
+        '...kkkkkkkkkkkkkyyyykkkkkkkkkkkkk...',
+        '....krrrk..krrk..kk..krrk..krrrk....',
+        '.....kkk....kk........kk....kkk.....'
+      ], P_NEKO);
+
+      // Build Flash caches
+      const FLASH_APPLE = compileWhiteFlash(SPR_APPLE_0);
+      const FLASH_CHOP = compileWhiteFlash(SPR_CHOP_0);
+      const FLASH_MAC = compileWhiteFlash(SPR_MAC_0);
+      const FLASH_GRUMP = compileWhiteFlash(SPR_GRUMP_0);
+      const FLASH_TAKO = compileWhiteFlash(SPR_TAKO_NORMAL);
+      const FLASH_NEKO = compileWhiteFlash(SPR_NEKO_NORMAL);
+
+      // Mascot registry
+      const MASCOTS = {
+        bellbee: {
+          name: '벨비',
+          frames: [compileSprite(BELLBEE_BASE_0, P_BELLBEE), compileSprite(BELLBEE_BASE_1, P_BELLBEE)],
+          bulletColor: '#5ac8ff'
+        },
+        momocat: {
+          name: '모모',
+          frames: [compileSprite(MOMOCAT_BASE_0, P_MOMOCAT), compileSprite(MOMOCAT_BASE_1, P_MOMOCAT)],
+          bulletColor: '#ff70a6'
+        },
+        piyojet: {
+          name: '삐약',
+          frames: [compileSprite(PIYOJET_BASE_0, P_PIYOJET), compileSprite(PIYOJET_BASE_1, P_PIYOJET)],
+          bulletColor: '#ffe45e'
+        }
+      };
+
+      // Render live animated mascot previews on the Start Screen
+      const previewCanvases = {
+        bellbee: document.getElementById('prev-bellbee'),
+        momocat: document.getElementById('prev-momocat'),
+        piyojet: document.getElementById('prev-piyojet')
+      };
+
+      function updateMascotPreviews(frameIdx) {
+        Object.keys(previewCanvases).forEach(key => {
+          const el = previewCanvases[key];
+          if (!el) return;
+          const g = el.getContext('2d');
+          g.imageSmoothingEnabled = false;
+          g.clearRect(0, 0, el.width, el.height);
+          const spr = MASCOTS[key].frames[frameIdx % 2];
+          const ox = Math.floor((el.width - spr.width) / 2);
+          const oy = Math.floor((el.height - spr.height) / 2);
+          g.drawImage(spr, ox, oy);
+        });
+      }
+      updateMascotPreviews(0);
+
+      // ============================================================
+      // 3. CHEERFUL 8-BIT CHIPTUNE SYNTHESIZER (Web Audio API)
+      // ============================================================
+      let audioCtx = null;
+      let isMuted = false;
+      let bgmTimer = null;
+      let bgmStep = 0;
+
+      // TwinBee-inspired bouncy major-key arcade melody (MIDI notes)
+      const MELODY = [
+        72, 76, 79, 76,  81, 79, 76, 72,
+        74, 77, 81, 77,  79, 0,  76, 74,
+        72, 76, 79, 84,  83, 81, 79, 76,
+        77, 81, 79, 74,  72, 0,  72, 0
+      ];
+      const BASS = [
+        48, 0, 55, 0,  48, 0, 55, 0,
+        53, 0, 60, 0,  55, 0, 55, 0,
+        48, 0, 55, 0,  57, 0, 52, 0,
+        53, 0, 55, 0,  48, 55, 48, 0
+      ];
+
+      function midiToFreq(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (_) {}
+      }
+
+      function playNote(freq, endFreq, dur, type = 'square', vol = 0.05, delay = 0) {
+        if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.015);
+      }
+
+      function startBGM() {
+        stopBGM();
+        bgmStep = 0;
+        bgmTimer = setInterval(() => {
+          if (isMuted || state !== 'playing' || paused) return;
+          const m = MELODY[bgmStep % MELODY.length];
+          const b = BASS[bgmStep % BASS.length];
+          if (m > 0) playNote(midiToFreq(m), midiToFreq(m), 0.11, 'square', 0.022);
+          if (b > 0) playNote(midiToFreq(b), midiToFreq(b), 0.14, 'triangle', 0.045);
+          bgmStep++;
+        }, 150);
+      }
+
+      function stopBGM() {
+        if (bgmTimer) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      function sfxShot() { playNote(920, 420, 0.045, 'square', 0.016); }
+      function sfxBellDing(cnt) {
+        const f = 660 * Math.pow(1.06, Math.min(cnt, 10));
+        playNote(f, f * 1.03, 0.14, 'sine', 0.065);
+        playNote(f * 1.5, f * 1.52, 0.1, 'triangle', 0.035, 0.01);
+      }
+      function sfxBellCatch() {
+        playNote(523, 523, 0.08, 'square', 0.04, 0);
+        playNote(659, 659, 0.08, 'square', 0.04, 0.06);
+        playNote(784, 1046, 0.2, 'square', 0.045, 0.12);
+      }
+      function sfxPop() { playNote(420, 120, 0.11, 'triangle', 0.06); }
+      function sfxBossWarn() {
+        playNote(320, 640, 0.18, 'square', 0.045, 0);
+        playNote(320, 640, 0.18, 'square', 0.045, 0.22);
+      }
+      function sfxBomb(kind) {
+        if (kind === 'nasea') {
+          playNote(440, 1320, 0.35, 'triangle', 0.07);
+          playNote(660, 1760, 0.45, 'sine', 0.05, 0.08);
+        } else if (kind === 'taleaje') {
+          for (let i = 0; i < 4; i++) {
+            playNote(784 + i * 160, 1046 + i * 160, 0.16, 'sine', 0.06, i * 0.08);
+          }
+        } else {
+          playNote(523, 1046, 0.22, 'square', 0.045, 0);
+          playNote(659, 1318, 0.28, 'square', 0.045, 0.1);
+        }
+      }
+      function sfxStageClear() {
+        [523, 659, 784, 1046].forEach((f, i) => playNote(f, f, 0.18, 'square', 0.045, i * 0.1));
+      }
+
+      btnMute.addEventListener('click', () => {
+        isMuted = !isMuted;
+        btnMute.textContent = isMuted ? '×' : '♪';
+        btnMute.style.opacity = isMuted ? '0.55' : '1';
+      });
+
+      // ============================================================
+      // 4. GAME STATE & ENTITIES
+      // ============================================================
+      const HI_KEY = 'sky_bell_cute_8bit_hi';
+      let hiScore = 0;
+      try { hiScore = parseInt(localStorage.getItem(HI_KEY) || '0', 10) || 0; } catch (_) {}
+
+      let state = 'start'; // start | playing | gameover
+      let paused = false;
+      let selectedChar = 'bellbee';
+      let score = 0;
+      let stage = 1;
+      let bellCombo = 0;
+      let maxCombo = 0;
+      let gameTime = 0;
+      let shakeTimer = 0;
+      let flashTimer = 0;
+      let flashColor = '#ffffff';
+      let stageBannerTimer = 0;
+      let stageBannerText = '';
+
+      let spawnTimer = 0.8;
+      let cloudBellTimer = 4.2;
+      let stageKillCount = 0;
+      let killsForBoss = 18;
+      let nextBombScore = 5000;
+
+      const player = {
+        x: VW / 2,
+        y: VH - 84,
+        lives: 4,
+        maxLives: 5,
+        speedLv: 0,
+        weaponLv: 1, // 1: Single, 2: Twin, 3: 3-Way, 4: 5-Way Star
+        buddies: 0,  // 0..2 orbiting mini buddies
+        shield: false,
+        invuln: 0,
+        shotTimer: 0,
+        mood: 'normal', // normal | happy | hit
+        moodTimer: 0,
+        bombs: { nasea: 1, taleaje: 1, unafra: 1 }
+      };
+
+      let bullets = [];
+      let enemyBullets = [];
+      let enemies = [];
+      let bells = [];
+      let clouds = [];
+      let islands = [];
+      let particles = [];
+      let popups = [];
+      let specialFx = [];
+
+      const keys = {};
+      let dragging = false;
+      let dragOffX = 0;
+      let dragOffY = 0;
+
+      // ============================================================
+      // 5. WORLD INITIALIZATION (Pastel Clouds & Floating Islands)
+      // ============================================================
+      function initWorld() {
+        clouds = [];
+        islands = [];
+        for (let i = 0; i < 6; i++) {
+          clouds.push(makeCloud(Math.random() * VH));
+        }
+        for (let i = 0; i < 4; i++) {
+          islands.push(makeIsland(Math.random() * VH));
+        }
+      }
+
+      function makeCloud(y) {
+        return {
+          x: 20 + Math.random() * (VW - 40),
+          y,
+          w: 30 + Math.floor(Math.random() * 14),
+          speed: 22 + Math.random() * 12,
+          hasBell: Math.random() < 0.65,
+          hp: 2,
+          wobble: 0
+        };
+      }
+
+      function makeIsland(y) {
+        return {
+          x: 24 + Math.random() * (VW - 48),
+          y,
+          rx: 20 + Math.floor(Math.random() * 14),
+          ry: 10 + Math.floor(Math.random() * 6),
+          speed: 14,
+          hasTree: Math.random() > 0.3,
+          hasFlowers: Math.random() > 0.35,
+          hasCrab: Math.random() > 0.45,
+          crabAlive: true,
+          crabFlash: 0
+        };
+      }
+
+      // ============================================================
+      // 6. HUD & SCORE HELPERS
+      // ============================================================
+      function updateHUD() {
+        elScore.textContent = String(score).padStart(6, '0');
+        elHi.textContent = `HI ${String(hiScore).padStart(6, '0')}`;
+        elStage.textContent = `ST ${stage}`;
+
+        if (bellCombo > 1) {
+          elCombo.style.display = 'inline-flex';
+          elCombo.textContent = `BELL x${bellCombo}`;
+        } else {
+          elCombo.style.display = 'none';
+        }
+
+        // Cute pixel hearts for lives
+        let hHtml = '';
+        for (let i = 0; i < player.lives; i++) {
+          hHtml += `<canvas class="heart-pip" width="7" height="7" data-h="1"></canvas>`;
+        }
+        elHearts.innerHTML = hHtml;
+        elHearts.querySelectorAll('canvas').forEach(hc => {
+          const g = hc.getContext('2d');
+          g.imageSmoothingEnabled = false;
+          g.drawImage(SPR_HEART, 0, 0);
+        });
+
+        // Update Bomb pips & disabled state
+        function renderPips(el, count) {
+          let p = '';
+          for (let i = 0; i < 3; i++) {
+            p += `<span class="bomb-pip ${i < count ? 'full' : ''}"></span>`;
+          }
+          el.innerHTML = p;
+        }
+        renderPips(pipsNasea, player.bombs.nasea);
+        renderPips(pipsTaleaje, player.bombs.taleaje);
+        renderPips(pipsUnafra, player.bombs.unafra);
+        btnNasea.disabled = player.bombs.nasea <= 0 || state !== 'playing' || paused;
+        btnTaleaje.disabled = player.bombs.taleaje <= 0 || state !== 'playing' || paused;
+        btnUnafra.disabled = player.bombs.unafra <= 0 || state !== 'playing' || paused;
+      }
+
+      function addScore(pts, x, y, text, color = '#ffe45e') {
+        score += pts;
+        if (score > hiScore) {
+          hiScore = score;
+          try { localStorage.setItem(HI_KEY, String(hiScore)); } catch (_) {}
+        }
+        if (score >= nextBombScore) {
+          nextBombScore += 7500;
+          const ks = ['nasea', 'taleaje', 'unafra'];
+          const pick = ks[Math.floor(Math.random() * ks.length)];
+          if (player.bombs[pick] < 3) player.bombs[pick]++;
+          popups.push({ x: VW / 2, y: 80, text: '+1 BOMB!', color: '#ffe45e', life: 1.0 });
+        }
+        if (x !== undefined && y !== undefined) {
+          popups.push({ x, y, text: text || String(pts), color, life: 0.72 });
+        }
+      }
+
+      function spawnCuteBurst(x, y, color = '#ff9ec2', count = 10) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 28 + Math.random() * 58;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: Math.random() > 0.5 ? 4 : 3,
+            color: i % 2 === 0 ? '#ffffff' : color,
+            life: 0.32 + Math.random() * 0.22
+          });
+        }
+      }
+
+      function spawnBell(x, y) {
+        bells.push({
+          x: Math.max(18, Math.min(VW - 18, x)),
+          y,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -42,
+          typeIdx: 0,
+          juggles: 0,
+          swing: 0
+        });
+      }
+
+      // ============================================================
+      // 7. SPECIAL BOMB SYSTEM (NASEA / TALEAJE / UNAFRA)
+      // ============================================================
+      function triggerBomb(kind) {
+        if (state !== 'playing' || paused) return;
+        if (player.bombs[kind] <= 0) return;
+        player.bombs[kind]--;
+        player.mood = 'happy';
+        player.moodTimer = 1.0;
+        sfxBomb(kind);
+        shakeTimer = 0.35;
+        flashTimer = 0.2;
+        updateHUD();
+
+        if (kind === 'nasea') {
+          flashColor = '#8bd8ff';
+          specialFx.push({ kind: 'nasea', y: VH + 20, life: 0.85 });
+          // Turn enemy bullets into cute score stars
+          enemyBullets.forEach(b => addScore(50, b.x, b.y, '★', '#ffe45e'));
+          enemyBullets = [];
+          enemies.forEach(e => { e.hp -= 18; e.flash = 0.14; });
+          popups.push({ x: VW / 2, y: VH * 0.42, text: 'NASEA WAVE!', color: '#5ac8ff', life: 1.0 });
+        } else if (kind === 'taleaje') {
+          flashColor = '#ffe966';
+          enemyBullets = [];
+          for (let i = 0; i < 6; i++) {
+            specialFx.push({
+              kind: 'taleaje',
+              x: 24 + i * 38,
+              y: -20 - i * 18,
+              vy: 240,
+              life: 1.1
+            });
+          }
+          enemies.forEach(e => { e.hp -= 24; e.flash = 0.14; });
+          popups.push({ x: VW / 2, y: VH * 0.42, text: 'TALEAJE BELLS!', color: '#ffe45e', life: 1.0 });
+        } else if (kind === 'unafra') {
+          flashColor = '#ff9ec2';
+          enemyBullets = [];
+          player.invuln = Math.max(player.invuln, 2.2);
+          spawnCuteBurst(VW / 2, VH / 2, '#ff6b9d', 24);
+          enemies.forEach(e => { e.hp -= 26; e.flash = 0.16; });
+          popups.push({ x: VW / 2, y: VH * 0.42, text: 'UNAFRA HEART!', color: '#ff70a6', life: 1.0 });
+        }
+      }
+
+      btnNasea.addEventListener('click', () => triggerBomb('nasea'));
+      btnTaleaje.addEventListener('click', () => triggerBomb('taleaje'));
+      btnUnafra.addEventListener('click', () => triggerBomb('unafra'));
+
+      // ============================================================
+      // 8. ENEMY & BOSS SPAWNERS
+      // ============================================================
+      function spawnEnemy() {
+        const hasBoss = enemies.some(e => e.isBoss);
+        if (hasBoss) return;
+
+        if (stageKillCount >= killsForBoss) {
+          sfxBossWarn();
+          const isStage2 = stage % 2 === 0;
+          enemies.push({
+            isBoss: true,
+            kind: isStage2 ? 'neko' : 'tako',
+            name: isStage2 ? '메카 냥이성' : '문어대장 풍선선',
+            x: VW / 2,
+            y: -40,
+            targetY: 76,
+            w: 44,
+            h: 28,
+            hp: (isStage2 ? 95 : 75) + (stage - 1) * 28,
+            maxHp: (isStage2 ? 95 : 75) + (stage - 1) * 28,
+            vx: 38 + Math.min(stage * 4, 24),
+            fireTimer: 1.1,
+            flash: 0,
+            anim: 0
+          });
+          popups.push({ x: VW / 2, y: 120, text: 'WARNING!', color: '#ff4d88', life: 1.2 });
+          return;
+        }
+
+        const roll = Math.random();
+        if (roll < 0.35) {
+          const cx = 36 + Math.random() * (VW - 72);
+          for (let i = -1; i <= 1; i++) {
+            enemies.push({
+              kind: 'apple',
+              x: cx + i * 26,
+              y: -18 - Math.abs(i) * 14,
+              w: 16, h: 14,
+              hp: 2 + Math.floor(stage / 3),
+              vx: i * 10,
+              vy: 56 + stage * 4,
+              fireTimer: 1.4 + Math.random() * 1.2,
+              flash: 0,
+              sway: i
+            });
+          }
+        } else if (roll < 0.65) {
+          enemies.push({
+            kind: 'chop',
+            x: 28 + Math.random() * (VW - 56),
+            y: -18,
+            w: 16, h: 12,
+            hp: 3 + Math.floor(stage / 2),
+            vx: (Math.random() > 0.5 ? 28 : -28),
+            vy: 44 + stage * 3,
+            fireTimer: 1.1,
+            flash: 0,
+            sway: Math.random() * 6
+          });
+        } else if (roll < 0.85) {
+          enemies.push({
+            kind: 'mac',
+            x: 34 + Math.random() * (VW - 68),
+            y: -16,
+            w: 16, h: 10,
+            hp: 4 + Math.floor(stage / 2),
+            vx: (Math.random() > 0.5 ? 22 : -22),
+            vy: 36 + stage * 2,
+            fireTimer: 1.0,
+            flash: 0,
+            sway: 0
+          });
+        } else {
+          enemies.push({
+            kind: 'grump',
+            x: 30 + Math.random() * (VW - 60),
+            y: -16,
+            w: 16, h: 10,
+            hp: 4 + Math.floor(stage / 2),
+            vx: (Math.random() - 0.5) * 24,
+            vy: 40,
+            fireTimer: 0.95,
+            flash: 0,
+            sway: 0
+          });
+        }
+      }
+
+      // ============================================================
+      // 9. GAME LIFECYCLE & CONTROLS
+      // ============================================================
+      document.querySelectorAll('.mascot-card').forEach(card => {
+        card.addEventListener('click', () => {
+          unlockAudio();
+          sfxBellDing(2);
+          document.querySelectorAll('.mascot-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          selectedChar = card.getAttribute('data-char') || 'bellbee';
+        });
+      });
+
+      function startGame() {
+        unlockAudio();
+        state = 'playing';
+        paused = false;
+        score = 0;
+        stage = 1;
+        bellCombo = 0;
+        maxCombo = 0;
+        stageKillCount = 0;
+        killsForBoss = 18;
+        nextBombScore = 5000;
+        spawnTimer = 0.7;
+        cloudBellTimer = 4.0;
+        stageBannerTimer = 0;
+
+        player.x = VW / 2;
+        player.y = VH - 86;
+        player.lives = 4;
+        player.speedLv = 0;
+        player.weaponLv = 1;
+        player.buddies = 0;
+        player.shield = false;
+        player.invuln = 1.4;
+        player.mood = 'normal';
+        player.moodTimer = 0;
+        player.bombs = { nasea: 1, taleaje: 1, unafra: 1 };
+
+        bullets = [];
+        enemyBullets = [];
+        enemies = [];
+        bells = [];
+        particles = [];
+        popups = [];
+        specialFx = [];
+
+        startScreen.classList.add('hidden');
+        pauseScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        elBossHud.classList.remove('active');
+        initWorld();
+        updateHUD();
+        startBGM();
+      }
+
+      function endGame() {
+        state = 'gameover';
+        stopBGM();
+        goChar.textContent = MASCOTS[selectedChar].name;
+        goScore.textContent = score.toLocaleString();
+        goHi.textContent = hiScore.toLocaleString();
+        goCombo.textContent = maxCombo;
+        gameOverScreen.classList.remove('hidden');
+        elBossHud.classList.remove('active');
+        updateHUD();
+      }
+
+      function togglePause() {
+        if (state !== 'playing') return;
+        paused = !paused;
+        pauseScreen.classList.toggle('hidden', !paused);
+        updateHUD();
+      }
+
+      btnStart.addEventListener('click', startGame);
+      btnRetry.addEventListener('click', startGame);
+      btnPause.addEventListener('click', togglePause);
+      btnResume.addEventListener('click', togglePause);
+      btnQuit.addEventListener('click', () => {
+        stopBGM();
+        paused = false;
+        state = 'start';
+        pauseScreen.classList.add('hidden');
+        elBossHud.classList.remove('active');
+        startScreen.classList.remove('hidden');
+        updateHUD();
+      });
+      btnSelect.addEventListener('click', () => {
+        state = 'start';
+        gameOverScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+      });
+
+      // Touch drag with slight finger offset so thumb never covers cute mascot
+      function pointerToVirtual(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * VW,
+          y: ((clientY - rect.top) / rect.height) * VH
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        unlockAudio();
+        if (state !== 'playing' || paused) return;
+        dragging = true;
+        const p = pointerToVirtual(e.clientX, e.clientY);
+        dragOffX = player.x - p.x;
+        dragOffY = player.y - p.y;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragging || state !== 'playing' || paused) return;
+        const p = pointerToVirtual(e.clientX, e.clientY);
+        player.x = Math.max(14, Math.min(VW - 14, p.x + dragOffX));
+        player.y = Math.max(54, Math.min(VH - 60, p.y + dragOffY));
+      });
+
+      canvas.addEventListener('pointerup', () => { dragging = false; });
+      canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'KeyP') togglePause();
+        if (e.code === 'Digit1' || e.code === 'KeyQ' || e.code === 'KeyX') triggerBomb('nasea');
+        if (e.code === 'Digit2' || e.code === 'KeyW' || e.code === 'KeyC') triggerBomb('taleaje');
+        if (e.code === 'Digit3' || e.code === 'KeyE' || e.code === 'KeyV') triggerBomb('unafra');
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      function damagePlayer() {
+        if (player.invuln > 0) return;
+        if (player.shield) {
+          player.shield = false;
+          player.invuln = 1.4;
+          spawnCuteBurst(player.x, player.y, '#ff6b9d', 12);
+          popups.push({ x: player.x, y: player.y - 16, text: 'GUARD!', color: '#ff9ec2', life: 0.7 });
+          sfxPop();
+          return;
+        }
+        player.lives--;
+        bellCombo = 0;
+        player.weaponLv = Math.max(1, player.weaponLv - 1);
+        player.invuln = 1.8;
+        player.mood = 'hit';
+        player.moodTimer = 0.8;
+        shakeTimer = 0.25;
+        spawnCuteBurst(player.x, player.y, '#ff4d88', 16);
+        enemyBullets = enemyBullets.filter(b => Math.hypot(b.x - player.x, b.y - player.y) > 56);
+        sfxPop();
+        updateHUD();
+        if (player.lives <= 0) endGame();
+      }
+
+      // ============================================================
+      // 10. UPDATE LOOP (Delta-clamped fixed-feel arcade simulation)
+      // ============================================================
+      function update(dt) {
+        gameTime += dt;
+        const animFrame = Math.floor(gameTime * 6) % 2;
+
+        if (state === 'start') {
+          updateMascotPreviews(animFrame);
+        }
+
+        // Scroll background gently even on title screen
+        islands.forEach((isl, i) => {
+          isl.y += isl.speed * dt;
+          if (isl.crabFlash > 0) isl.crabFlash -= dt;
+          if (isl.y - 26 > VH) islands[i] = makeIsland(-26);
+        });
+        clouds.forEach((c, i) => {
+          c.y += c.speed * dt;
+          if (c.wobble > 0) c.wobble -= dt;
+          if (c.y - 20 > VH) clouds[i] = makeCloud(-20);
+        });
+
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        if (flashTimer > 0) flashTimer = Math.max(0, flashTimer - dt);
+        if (stageBannerTimer > 0) stageBannerTimer = Math.max(0, stageBannerTimer - dt);
+
+        if (state !== 'playing' || paused) return;
+
+        // Keyboard movement
+        let mx = 0, my = 0;
+        if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+        if (mx !== 0 || my !== 0) {
+          const spd = 128 + player.speedLv * 18;
+          player.x = Math.max(14, Math.min(VW - 14, player.x + mx * spd * dt));
+          player.y = Math.max(54, Math.min(VH - 60, player.y + my * spd * dt));
+        }
+
+        if (player.invuln > 0) player.invuln -= dt;
+        if (player.moodTimer > 0) {
+          player.moodTimer -= dt;
+          if (player.moodTimer <= 0) player.mood = 'normal';
+        }
+
+        // Auto-Fire cute pellets
+        player.shotTimer -= dt;
+        if (player.shotTimer <= 0) {
+          player.shotTimer = Math.max(0.11, 0.17 - player.speedLv * 0.015);
+          sfxShot();
+          const bCol = MASCOTS[selectedChar].bulletColor;
+
+          if (player.weaponLv === 1) {
+            bullets.push({ x: player.x, y: player.y - 12, vx: 0, vy: -290, col: bCol });
+          } else if (player.weaponLv === 2) {
+            bullets.push({ x: player.x - 5, y: player.y - 10, vx: 0, vy: -300, col: bCol });
+            bullets.push({ x: player.x + 5, y: player.y - 10, vx: 0, vy: -300, col: bCol });
+          } else if (player.weaponLv === 3) {
+            bullets.push({ x: player.x, y: player.y - 12, vx: 0, vy: -310, col: '#ffe45e' });
+            bullets.push({ x: player.x - 7, y: player.y - 8, vx: -52, vy: -290, col: bCol });
+            bullets.push({ x: player.x + 7, y: player.y - 8, vx: 52, vy: -290, col: bCol });
+          } else {
+            [-95, -46, 0, 46, 95].forEach(vx => {
+              bullets.push({ x: player.x, y: player.y - 10, vx, vy: -305, col: vx === 0 ? '#ffe45e' : bCol });
+            });
+          }
+
+          // Orbiting Mini Buddy shots
+          for (let i = 0; i < player.buddies; i++) {
+            const ox = i === 0 ? -20 : 20;
+            const oy = Math.sin(gameTime * 6 + i * 3) * 3;
+            bullets.push({ x: player.x + ox, y: player.y + oy - 6, vx: 0, vy: -280, col: '#5ef28f' });
+          }
+        }
+
+        // Spawners
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnEnemy();
+          spawnTimer = Math.max(0.85, 1.55 - stage * 0.1);
+        }
+
+        cloudBellTimer -= dt;
+        if (cloudBellTimer <= 0) {
+          cloudBellTimer = 6.5;
+          spawnBell(36 + Math.random() * (VW - 72), -14);
+        }
+
+        // Update Player Bullets
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          // Shoot fluffy clouds to pop out hidden Bells!
+          for (let cIdx = 0; cIdx < clouds.length; cIdx++) {
+            const cl = clouds[cIdx];
+            if (cl.hasBell && Math.abs(b.x - cl.x) < cl.w * 0.5 && Math.abs(b.y - cl.y) < 10) {
+              cl.wobble = 0.25;
+              cl.hp--;
+              if (cl.hp <= 0) {
+                cl.hasBell = false;
+                spawnBell(cl.x, cl.y);
+                popups.push({ x: cl.x, y: cl.y - 6, text: 'DING!', color: '#ffe45e', life: 0.55 });
+                sfxBellDing(0);
+              }
+              bullets.splice(i, 1);
+              i--;
+              break;
+            }
+          }
+          if (i < 0) continue;
+
+          // Shoot Island Crabs for bonus stars
+          for (let k = 0; k < islands.length; k++) {
+            const isl = islands[k];
+            if (isl.hasCrab && isl.crabAlive && Math.hypot(b.x - isl.x, b.y - (isl.y - 4)) < 10) {
+              isl.crabAlive = false;
+              spawnCuteBurst(isl.x, isl.y - 4, '#ff6b6b', 8);
+              addScore(300, isl.x, isl.y - 10, '300', '#ffe45e');
+              sfxPop();
+              bullets.splice(i, 1);
+              i--;
+              break;
+            }
+          }
+          if (i < 0) continue;
+
+          if (b.y < -12 || b.x < -12 || b.x > VW + 12) bullets.splice(i, 1);
+        }
+
+        // Update Color-Changing Bells (Juggle physics!)
+        for (let i = bells.length - 1; i >= 0; i--) {
+          const bell = bells[i];
+          bell.vy += 98 * dt;
+          if (bell.vy > 68) bell.vy = 68;
+          bell.x += bell.vx * dt;
+          bell.y += bell.vy * dt;
+          bell.swing = Math.sin(gameTime * 8 + i) * 2;
+
+          if (bell.x < 14 || bell.x > VW - 14) bell.vx *= -1;
+
+          // Shooting a bell juggles it upward and cycles its color
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            const pb = bullets[j];
+            if (Math.hypot(pb.x - bell.x, pb.y - bell.y) < 13) {
+              bullets.splice(j, 1);
+              bell.juggles++;
+              bell.vy = -88;
+              bell.vx += (pb.x < bell.x ? 18 : -18);
+              bell.typeIdx = (bell.typeIdx + 1) % BELL_DEFS.length;
+              bellCombo++;
+              if (bellCombo > maxCombo) maxCombo = bellCombo;
+              sfxBellDing(bell.juggles);
+              const def = BELL_DEFS[bell.typeIdx];
+              popups.push({ x: bell.x, y: bell.y - 10, text: def.label, color: def.main, life: 0.6 });
+              break;
+            }
+          }
+
+          // Catching a bell
+          if (Math.hypot(player.x - bell.x, player.y - bell.y) < 18) {
+            const def = BELL_DEFS[bell.typeIdx];
+            sfxBellCatch();
+            player.mood = 'happy';
+            player.moodTimer = 0.7;
+            spawnCuteBurst(bell.x, bell.y, def.main, 12);
+
+            if (def.key === 'yellow') {
+              const table = [500, 1000, 2000, 5000, 10000];
+              const pts = table[Math.min(bell.juggles, table.length - 1)];
+              addScore(pts, bell.x, bell.y, String(pts), '#ffe45e');
+            } else if (def.key === 'blue') {
+              player.speedLv = Math.min(3, player.speedLv + 1);
+              addScore(400, bell.x, bell.y, 'SPEED UP!', '#5ac8ff');
+            } else if (def.key === 'white') {
+              player.weaponLv = Math.min(4, player.weaponLv + 1);
+              addScore(400, bell.x, bell.y, 'POWER!', '#ffffff');
+            } else if (def.key === 'green') {
+              player.buddies = Math.min(2, player.buddies + 1);
+              addScore(400, bell.x, bell.y, 'BUDDY!', '#5ef28f');
+            } else if (def.key === 'red') {
+              player.shield = true;
+              addScore(400, bell.x, bell.y, 'SHIELD!', '#ff6b9d');
+            }
+
+            bells.splice(i, 1);
+            continue;
+          }
+
+          if (bell.y > VH + 24) bells.splice(i, 1);
+        }
+
+        // Update Enemies & Bosses
+        let activeBoss = null;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.flash > 0) e.flash -= dt;
+
+          if (e.isBoss) {
+            activeBoss = e;
+            if (e.y < e.targetY) {
+              e.y += 38 * dt;
+            } else {
+              e.x += e.vx * dt;
+              if (e.x < 34 || e.x > VW - 34) e.vx *= -1;
+              e.y = e.targetY + Math.sin(gameTime * 2.2) * 8;
+            }
+            e.fireTimer -= dt;
+            if (e.fireTimer <= 0) {
+              e.fireTimer = Math.max(0.65, 1.15 - stage * 0.08);
+              const count = e.hp < e.maxHp * 0.5 ? 5 : 3;
+              for (let s = 0; s < count; s++) {
+                const ang = Math.PI / 2 + (s - (count - 1) / 2) * 0.28;
+                enemyBullets.push({
+                  x: e.x, y: e.y + 12,
+                  vx: Math.cos(ang) * (76 + stage * 5),
+                  vy: Math.sin(ang) * (76 + stage * 5),
+                  color: e.kind === 'neko' ? '#ffe45e' : '#ff70a6'
+                });
+              }
+            }
+          } else {
+            e.y += e.vy * dt;
+            e.x += e.vx * dt + Math.sin(gameTime * 3 + (e.sway || 0)) * 18 * dt;
+            if (e.x < 12 || e.x > VW - 12) e.vx *= -1;
+            e.fireTimer -= dt;
+            if (e.fireTimer <= 0 && e.y > 16 && e.y < VH * 0.62) {
+              e.fireTimer = 1.65;
+              const ang = Math.atan2(player.y - e.y, player.x - e.x);
+              enemyBullets.push({
+                x: e.x, y: e.y + 6,
+                vx: Math.cos(ang) * 72,
+                vy: Math.sin(ang) * 72,
+                color: '#ff9ec2'
+              });
+            }
+          }
+
+          // Bullet hits enemy
+          const hr = e.isBoss ? 22 : 10;
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            const b = bullets[j];
+            if (Math.hypot(b.x - e.x, b.y - e.y) < hr) {
+              bullets.splice(j, 1);
+              e.hp -= 1;
+              e.flash = 0.08;
+            }
+          }
+
+          // Enemy defeated
+          if (e.hp <= 0) {
+            sfxPop();
+            if (e.isBoss) {
+              sfxStageClear();
+              shakeTimer = 0.45;
+              flashTimer = 0.25;
+              flashColor = '#fff6a8';
+              spawnCuteBurst(e.x, e.y, '#ff70a6', 28);
+              spawnBell(e.x, e.y);
+              addScore(3000 * stage, e.x, e.y, `CLEAR! +${3000 * stage}`, '#ffe45e');
+              stage++;
+              stageKillCount = 0;
+              killsForBoss += 6;
+              stageBannerText = `STAGE ${stage}!`;
+              stageBannerTimer = 2.0;
+              if (player.bombs.unafra < 3) player.bombs.unafra++;
+            } else {
+              stageKillCount++;
+              spawnCuteBurst(e.x, e.y, '#ffe45e', 10);
+              addScore(200, e.x, e.y, '200', '#ffffff');
+              if (Math.random() < 0.14) spawnBell(e.x, e.y);
+            }
+            enemies.splice(i, 1);
+            continue;
+          }
+
+          // Enemy collides with player
+          if (Math.hypot(e.x - player.x, e.y - player.y) < hr * 0.72 + 7) {
+            damagePlayer();
+            if (!e.isBoss) {
+              spawnCuteBurst(e.x, e.y, '#ff9ec2', 8);
+              enemies.splice(i, 1);
+            }
+            continue;
+          }
+
+          if (e.y > VH + 32) enemies.splice(i, 1);
+        }
+
+        // Boss HUD
+        if (activeBoss) {
+          elBossHud.classList.add('active');
+          elBossName.textContent = activeBoss.name;
+          const pct = Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100));
+          elBossPct.textContent = `${pct}%`;
+          elBossFill.style.width = `${pct}%`;
+        } else {
+          elBossHud.classList.remove('active');
+        }
+
+        // Enemy Bullets (slow clear candy orbs)
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const b = enemyBullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (Math.hypot(b.x - player.x, b.y - player.y) < 7) {
+            enemyBullets.splice(i, 1);
+            damagePlayer();
+            continue;
+          }
+          if (b.y > VH + 12 || b.y < -12 || b.x < -12 || b.x > VW + 12) {
+            enemyBullets.splice(i, 1);
+          }
+        }
+
+        // Special Effects
+        for (let i = specialFx.length - 1; i >= 0; i--) {
+          const fx = specialFx[i];
+          fx.life -= dt;
+          if (fx.kind === 'nasea') fx.y -= 280 * dt;
+          if (fx.kind === 'taleaje') fx.y += fx.vy * dt;
+          if (fx.life <= 0) specialFx.splice(i, 1);
+        }
+
+        // Particles & Popups
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i];
+          p.y -= 24 * dt;
+          p.life -= dt;
+          if (p.life <= 0) popups.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      // ============================================================
+      // 11. PIXEL RENDERER (Crisp pastel world + cute sprites)
+      // ============================================================
+      function drawSky() {
+        // Stepped pastel sky bands shifting gently by stage (Morning -> Peach Sunset -> Lavender Twilight)
+        const theme = (stage - 1) % 3;
+        const bands = theme === 0
+          ? ['#56b8ff', '#69c3ff', '#7dceff', '#8bd8ff', '#9fe0ff', '#b8ebff']
+          : theme === 1
+          ? ['#ff9bb3', '#ffb0b8', '#ffc4bc', '#ffd7c2', '#ffe6cc', '#fff2d9']
+          : ['#6e6cd9', '#827be6', '#9a8cf0', '#b49ef7', '#cfaef9', '#e5c4fc'];
+
+        const bh = Math.ceil(VH / bands.length);
+        for (let i = 0; i < bands.length; i++) {
+          ctx.fillStyle = bands[i];
+          ctx.fillRect(0, i * bh, VW, bh);
+        }
+
+        // Tiny twinkling pixel stars
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 14; i++) {
+          const sx = (i * 53 + Math.floor(gameTime * 6)) % VW;
+          const sy = (i * 71) % VH;
+          if ((Math.floor(gameTime * 4) + i) % 3 !== 0) {
+            ctx.fillRect(sx, sy, 2, 2);
+          }
+        }
+      }
+
+      function drawIsland(isl) {
+        const ix = Math.round(isl.x);
+        const iy = Math.round(isl.y);
+        // Rounded dirt underside
+        ctx.fillStyle = '#8c5532';
+        ctx.fillRect(ix - isl.rx + 4, iy + 2, (isl.rx - 4) * 2, isl.ry);
+        ctx.fillStyle = INK;
+        ctx.fillRect(ix - isl.rx + 3, iy + isl.ry + 1, (isl.rx - 3) * 2, 2);
+
+        // Emerald grass top
+        ctx.fillStyle = '#36c26b';
+        ctx.fillRect(ix - isl.rx, iy - 3, isl.rx * 2, 8);
+        ctx.fillStyle = '#6cf096';
+        ctx.fillRect(ix - isl.rx + 2, iy - 4, isl.rx * 2 - 4, 4);
+
+        // Cute pink flowers
+        if (isl.hasFlowers) {
+          ctx.fillStyle = '#ff9ec2';
+          ctx.fillRect(ix - isl.rx + 5, iy - 2, 2, 2);
+          ctx.fillRect(ix + isl.rx - 8, iy - 2, 2, 2);
+          ctx.fillStyle = '#ffe45e';
+          ctx.fillRect(ix - isl.rx + 6, iy - 2, 1, 1);
+        }
+
+        // Puff tree
+        if (isl.hasTree) {
+          ctx.fillStyle = '#6e3f23';
+          ctx.fillRect(ix - 8, iy - 8, 3, 5);
+          ctx.fillStyle = '#25a858';
+          ctx.fillRect(ix - 11, iy - 13, 9, 6);
+          ctx.fillStyle = '#7bf5a2';
+          ctx.fillRect(ix - 10, iy - 13, 5, 3);
+        }
+
+        // Bonus shootable crab
+        if (isl.hasCrab && isl.crabAlive) {
+          ctx.drawImage(SPR_CRAB, ix - 7, iy - 8);
+        }
+      }
+
+      function drawCloud(cl) {
+        const cx = Math.round(cl.x + (cl.wobble > 0 ? Math.sin(gameTime * 48) * 2 : 0));
+        const cy = Math.round(cl.y);
+        const hw = Math.floor(cl.w / 2);
+
+        // Fluffy chunky pixel cloud outline & body
+        ctx.fillStyle = cl.hasBell ? '#fff4d4' : '#ffffff';
+        ctx.fillRect(cx - hw, cy - 4, cl.w, 10);
+        ctx.fillRect(cx - hw + 4, cy - 8, cl.w - 8, 6);
+        ctx.fillStyle = '#d6f0ff';
+        ctx.fillRect(cx - hw + 2, cy + 4, cl.w - 4, 3);
+        if (cl.hasBell) {
+          ctx.fillStyle = '#ffe45e';
+          ctx.fillRect(cx - 2, cy - 2, 4, 4);
+        }
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTimer > 0) {
+          ctx.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 6));
+        }
+
+        drawSky();
+        islands.forEach(drawIsland);
+        clouds.forEach(drawCloud);
+
+        const animFrame = Math.floor(gameTime * 8) % 2;
+
+        // Player Bullets (chunky pastel pixel pellets)
+        bullets.forEach(b => {
+          const bx = Math.round(b.x);
+          const by = Math.round(b.y);
+          ctx.fillStyle = INK;
+          ctx.fillRect(bx - 3, by - 4, 6, 8);
+          ctx.fillStyle = b.col;
+          ctx.fillRect(bx - 2, by - 3, 4, 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx - 1, by - 2, 2, 3);
+        });
+
+        // Color-Changing Bells
+        bells.forEach(bell => {
+          const spr = BELL_SPRITES[bell.typeIdx];
+          ctx.drawImage(spr, Math.round(bell.x - 8 + bell.swing), Math.round(bell.y - 8));
+        });
+
+        // Enemies & Bosses
+        enemies.forEach(e => {
+          const ex = Math.round(e.x);
+          const ey = Math.round(e.y);
+          let spr;
+          if (e.isBoss) {
+            const angry = e.hp < e.maxHp * 0.5;
+            if (e.flash > 0) spr = e.kind === 'neko' ? FLASH_NEKO : FLASH_TAKO;
+            else if (e.kind === 'neko') spr = angry ? SPR_NEKO_ANGRY : SPR_NEKO_NORMAL;
+            else spr = angry ? SPR_TAKO_ANGRY : SPR_TAKO_NORMAL;
+            ctx.drawImage(spr, Math.round(ex - spr.width / 2), Math.round(ey - spr.height / 2));
+          } else {
+            if (e.flash > 0) {
+              spr = e.kind === 'apple' ? FLASH_APPLE : e.kind === 'chop' ? FLASH_CHOP : e.kind === 'mac' ? FLASH_MAC : FLASH_GRUMP;
+            } else if (e.kind === 'apple') spr = animFrame ? SPR_APPLE_1 : SPR_APPLE_0;
+            else if (e.kind === 'chop') spr = animFrame ? SPR_CHOP_1 : SPR_CHOP_0;
+            else if (e.kind === 'mac') spr = animFrame ? SPR_MAC_1 : SPR_MAC_0;
+            else spr = animFrame ? SPR_GRUMP_1 : SPR_GRUMP_0;
+            ctx.drawImage(spr, Math.round(ex - spr.width / 2), Math.round(ey - spr.height / 2));
+          }
+        });
+
+        // Player Mascot & Buddies
+        if (state === 'playing' || state === 'start') {
+          if (state === 'start') {
+            player.x = VW / 2 + Math.sin(gameTime * 2) * 28;
+            player.y = VH - 84 + Math.cos(gameTime * 3) * 4;
+          }
+          const showPlayer = !(player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0);
+          if (showPlayer) {
+            const spr = MASCOTS[selectedChar].frames[animFrame];
+            ctx.drawImage(spr, Math.round(player.x - spr.width / 2), Math.round(player.y - spr.height / 2));
+
+            // Heart Barrier Shield ring
+            if (player.shield) {
+              ctx.strokeStyle = '#ff6b9d';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(Math.round(player.x - 13), Math.round(player.y - 12), 26, 24);
+            }
+
+            // Orbiting Mini Buddies
+            for (let i = 0; i < player.buddies; i++) {
+              const ox = i === 0 ? -20 : 20;
+              const oy = Math.sin(gameTime * 6 + i * 3) * 3;
+              const bs = animFrame ? SPR_BUDDY_1 : SPR_BUDDY_0;
+              ctx.drawImage(bs, Math.round(player.x + ox - 6), Math.round(player.y + oy - 5));
+            }
+          }
+        }
+
+        // Enemy Candy Bullets
+        enemyBullets.forEach(b => {
+          const bx = Math.round(b.x);
+          const by = Math.round(b.y);
+          ctx.fillStyle = INK;
+          ctx.fillRect(bx - 4, by - 4, 8, 8);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(bx - 3, by - 3, 6, 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx - 2, by - 2, 2, 2);
+        });
+
+        // Special Bomb FX
+        specialFx.forEach(fx => {
+          if (fx.kind === 'nasea') {
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.fillRect(0, Math.round(fx.y - 10), VW, 20);
+            ctx.fillStyle = '#5ac8ff';
+            ctx.fillRect(0, Math.round(fx.y - 4), VW, 8);
+          } else if (fx.kind === 'taleaje') {
+            ctx.drawImage(BELL_SPRITES[0], Math.round(fx.x - 8), Math.round(fx.y - 8));
+          }
+        });
+
+        // Particles
+        particles.forEach(p => {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+        });
+
+        // Pixel Floating Popups
+        ctx.font = 'bold 9px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        popups.forEach(p => {
+          const px = Math.round(p.x);
+          const py = Math.round(p.y);
+          ctx.fillStyle = INK;
+          ctx.fillText(p.text, px + 1, py + 1);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, px, py);
+        });
+
+        // Stage Clear Banner
+        if (stageBannerTimer > 0) {
+          ctx.fillStyle = 'rgba(38, 28, 61, 0.72)';
+          ctx.fillRect(0, VH / 2 - 22, VW, 44);
+          ctx.font = 'bold 14px "Press Start 2P", monospace';
+          ctx.fillStyle = '#ffe45e';
+          ctx.fillText(stageBannerText, VW / 2, VH / 2 + 5);
+        }
+
+        // Flash overlay
+        if (flashTimer > 0) {
+          ctx.globalAlpha = flashTimer * 2.5;
+          ctx.fillStyle = flashColor;
+          ctx.fillRect(0, 0, VW, VH);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 12. MAIN LOOP
+      // ============================================================
+      let lastTime = 0;
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      initWorld();
+      updateHUD();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
